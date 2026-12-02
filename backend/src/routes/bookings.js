@@ -1,5 +1,7 @@
 import { Router } from "express";
 import pool from "../config/db.js";
+import { validate } from "../middleware/validate.js";
+import { createBookingSchema } from "../schemas/index.js";
 
 const router = Router();
 
@@ -16,7 +18,7 @@ router.get("/", async (req, res) => {
   res.json(result.rows);
 });
 
-router.post("/", async (req, res) => {
+router.post("/", validate(createBookingSchema), async (req, res) => {
   const { turf_id, user_id, start_time, end_time } = req.body;
   const result = await pool.query(
     `INSERT INTO bookings (turf_id, user_id, start_time, end_time)
