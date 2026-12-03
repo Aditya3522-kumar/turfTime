@@ -6,6 +6,7 @@ import turfsRouter from "./routes/turfs.js";
 import usersRouter from "./routes/users.js";
 import bookingsRouter from "./routes/bookings.js";
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
+import holdsRouter from "./routes/holds.js";
 
 const app = express();
 app.use(express.json());
@@ -24,6 +25,7 @@ app.use("/auth", authRouter);
 app.use("/turfs", turfsRouter);
 app.use("/users", usersRouter);
 app.use("/bookings", bookingsRouter);
+app.use("/holds", holdsRouter);
 
 app.use(notFound);
 app.use(errorHandler);

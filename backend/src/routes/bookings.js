@@ -4,6 +4,7 @@ import { validate } from "../middleware/validate.js";
 import { requireAuth } from "../middleware/auth.js";
 import { createBookingSchema } from "../schemas/index.js";
 import { createBooking } from "../services/bookingService.js";
+import { assertNoHeldByOthers } from "../services/holdService.js";
 
 const router = Router();
 
@@ -40,6 +41,14 @@ router.get("/", requireAuth, async (req, res) => {
 
 router.post("/", requireAuth, validate(createBookingSchema), async (req, res) => {
   const { turf_id, start_time, end_time } = req.body;
+
+  await assertNoHeldByOthers({
+    turfId: turf_id,
+    userId: req.user.id,
+    startTime: start_time,
+    endTime: end_time,
+  });
+
   const booking = await createBooking({
     turfId: turf_id,
     userId: req.user.id,

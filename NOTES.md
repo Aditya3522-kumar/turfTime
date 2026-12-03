@@ -50,3 +50,13 @@ What is the .env file for, and why is it in .gitignore?
 - An exclusion constraint (EXCLUDE USING gist with tstzrange) makes the database itself refuse overlapping bookings, even if the code has a bug or someone inserts by hand. Error code 23P01 becomes a 409.
 - Layers: code check (friendly message), row lock (orderly queue), constraint (final guarantee). I proved it by removing the lock and the constraint still gave exactly 1 booking.
 - A fix for a race must be tested under parallel load many times, not once. tests/race.js does this.
+
+## Phase 4: Slot hold with Redis
+
+- A hold reserves a slot for 5 minutes while the user pays. It must free itself if the user disappears, and two people clicking at once must not both get it.
+- Redis keeps data in memory and supports TTL (a key deletes itself after N seconds). SET key value NX PX ms sets a key only if it doesn't exist and expires it, atomically. That is the building block of a distributed lock.
+- An in-memory mutex only works inside one Node process. A Redis lock is shared by all servers, so it still works when I run several.
+- Lock rules: always a TTL (so a crash can't hold it forever), a random token per lock, release only if the token is mine (done in a Lua script so it's atomic), and retry for a short time then return 503.
+- Creating a hold = take a short lock per turf, check booked slots in Postgres and active holds in Redis, then save. Without the lock, 30 parallel requests created several holds (I saw it fail).
+- Postgres is still the source of truth for real bookings (row lock + exclusion constraint from Phase 3). Confirming a hold calls the same createBooking.
+- Status codes: 409 slot taken or held, 410 hold expired, 403 hold belongs to someone else, 503 server busy.

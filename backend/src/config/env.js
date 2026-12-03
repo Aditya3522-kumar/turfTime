@@ -12,8 +12,10 @@ function required(name) {
 export const env = {
   port: process.env.PORT || 3000,
   databaseUrl: required("DATABASE_URL"),
+  redisUrl: required("REDIS_URL"),
   jwtAccessSecret: required("JWT_ACCESS_SECRET"),
   jwtRefreshSecret: required("JWT_REFRESH_SECRET"),
   accessTokenMinutes: Number(process.env.ACCESS_TOKEN_MINUTES || 15),
   refreshTokenDays: Number(process.env.REFRESH_TOKEN_DAYS || 7),
+  holdSeconds: Number(process.env.HOLD_SECONDS || 300),
 };
