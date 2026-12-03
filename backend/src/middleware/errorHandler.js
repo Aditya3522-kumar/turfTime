@@ -1,14 +1,24 @@
+import { AppError } from "../utils/AppError.js";
+
 export function notFound(req, res) {
   res.status(404).json({ error: "Route not found" });
 }
 
 export function errorHandler(err, req, res, next) {
+  // Errors we throw on purpose, like "slot already booked"
+  if (err instanceof AppError) {
+    return res.status(err.status).json({ error: err.message });
+  }
+
   // Broken JSON sent by the client
   if (err.type === "entity.parse.failed") {
     return res.status(400).json({ error: "Invalid JSON body" });
   }
 
   // PostgreSQL errors, recognised by their error code
+  if (err.code === "23P01") {
+    return res.status(409).json({ error: "This time slot is already booked" });
+  }
   if (err.code === "23503") {
     return res
       .status(400)

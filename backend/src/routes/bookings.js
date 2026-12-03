@@ -1,31 +1,52 @@
 import { Router } from "express";
 import pool from "../config/db.js";
 import { validate } from "../middleware/validate.js";
+import { requireAuth } from "../middleware/auth.js";
 import { createBookingSchema } from "../schemas/index.js";
+import { createBooking } from "../services/bookingService.js";
 
 const router = Router();
 
-router.get("/", async (req, res) => {
+router.get("/", requireAuth, async (req, res) => {
   const { turf_id } = req.query;
+  const { id, role } = req.user;
 
-  const result = turf_id
-    ? await pool.query(
-        "SELECT * FROM bookings WHERE turf_id = $1 ORDER BY start_time",
-        [turf_id]
-      )
-    : await pool.query("SELECT * FROM bookings ORDER BY start_time");
+  const params = [];
+  const where = [];
 
+  if (role === "player") {
+    params.push(id);
+    where.push(`b.user_id = $${params.length}`);
+  }
+  if (role === "owner") {
+    params.push(id);
+    where.push(`(t.owner_id = $${params.length} OR b.user_id = $${params.length})`);
+  }
+  if (turf_id) {
+    params.push(turf_id);
+    where.push(`b.turf_id = $${params.length}`);
+  }
+
+  const sql = `
+    SELECT b.*
+    FROM bookings b
+    JOIN turfs t ON t.id = b.turf_id
+    ${where.length ? "WHERE " + where.join(" AND ") : ""}
+    ORDER BY b.start_time`;
+
+  const result = await pool.query(sql, params);
   res.json(result.rows);
 });
 
-router.post("/", validate(createBookingSchema), async (req, res) => {
-  const { turf_id, user_id, start_time, end_time } = req.body;
-  const result = await pool.query(
-    `INSERT INTO bookings (turf_id, user_id, start_time, end_time)
-     VALUES ($1, $2, $3, $4) RETURNING *`,
-    [turf_id, user_id, start_time, end_time]
-  );
-  res.status(201).json(result.rows[0]);
+router.post("/", requireAuth, validate(createBookingSchema), async (req, res) => {
+  const { turf_id, start_time, end_time } = req.body;
+  const booking = await createBooking({
+    turfId: turf_id,
+    userId: req.user.id,
+    startTime: start_time,
+    endTime: end_time,
+  });
+  res.status(201).json(booking);
 });
 
 export default router;

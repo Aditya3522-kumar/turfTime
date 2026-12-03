@@ -27,3 +27,26 @@ What is the .env file for, and why is it in .gitignore?
 - The error handler is one place at the bottom of app.js that turns every error into a clean JSON answer. It logs the details in the server terminal and hides them from the user, so nobody can learn how my database is built.
 - Rules in the code (Zod) and rules in the database (CHECK, foreign keys, UNIQUE) both matter. The code gives friendly messages, and the database is the last safety net.
 - My mistake to remember: I ran npm install in the wrong folder. Before any npm or file command, check that the prompt ends with \backend>. Before any npm or file command, check that the prompt ends with \backend>.
+
+
+## Phase 2: Authentication and roles
+
+- I never store passwords. I store a bcrypt hash, which is a one-way scramble with a random salt, so two users with the same password get different hashes. The cost of 12 makes guessing slower.
+- After login the server gives two JWT tokens in httpOnly cookies. The access token lives 15 minutes and is sent on every request. The refresh token lives 7 days and is only sent to /auth.
+- httpOnly means JavaScript can't read the cookie, so injected scripts can't steal it. sameSite lax limits cross-site requests. secure sends it over HTTPS only in production.
+- Refresh tokens are rotated: each one works once. I store only its hash in the database. If an old one is used again, I treat it as stolen and cancel all tokens of that user.
+- 401 means I don't know who you are (not logged in). 403 means I know who you are but you are not allowed.
+- The user id for a booking comes from the token, never from the request body, so nobody can book as someone else.
+- Login gives the same error for a wrong email and a wrong password, so attackers can't find out which emails exist.
+- Limit I know about: an access token can't be cancelled before it expires, which is why it only lives 15 minutes.
+
+
+## Phase 3: Overlap and race condition
+
+- A race condition is a bug that depends on timing. My first booking code checked "is the slot free?" and then saved. Two requests at the same moment both saw "free" and both saved, so one slot was booked twice (check-then-act).
+- Two bookings overlap if A.start < B.end AND B.start < A.end. Back-to-back (7-8 and 8-9) is fine.
+- A transaction groups steps so they all succeed or all roll back. It must use one connection (pool.connect), and I must always release it in finally.
+- SELECT ... FOR UPDATE on the turf row is a row lock: other bookings for the same turf wait in line, others turfs are not blocked. It lives in the database, so it works with many servers (an in-memory mutex would not).
+- An exclusion constraint (EXCLUDE USING gist with tstzrange) makes the database itself refuse overlapping bookings, even if the code has a bug or someone inserts by hand. Error code 23P01 becomes a 409.
+- Layers: code check (friendly message), row lock (orderly queue), constraint (final guarantee). I proved it by removing the lock and the constraint still gave exactly 1 booking.
+- A fix for a race must be tested under parallel load many times, not once. tests/race.js does this.
