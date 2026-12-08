@@ -73,7 +73,7 @@ export async function createHold({ turfId, userId, startTime, endTime }) {
   });
 }
 
-export async function confirmHold({ holdId, userId }) {
+export async function confirmHold({ holdId, userId, ip }) {
   const raw = await redis.get(holdKey(holdId));
   if (!raw) {
     throw new AppError(410, "Hold expired or not found");
@@ -89,6 +89,8 @@ export async function confirmHold({ holdId, userId }) {
     userId,
     startTime: hold.startTime,
     endTime: hold.endTime,
+    ip,
+    via: "hold",
   });
 
   await removeHold(hold);

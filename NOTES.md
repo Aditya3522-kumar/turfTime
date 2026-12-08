@@ -72,3 +72,14 @@ What is the .env file for, and why is it in .gitignore?
 - Only 2xx answers are saved. A failed request deletes the key so the client can fix it and retry.
 - The header is optional for now. In Phase 7 payments will require it.
 - Idempotency (same answer on retry) and the database constraint (no double booking) solve different problems, and I need both.
+
+## Phase 6: Security hardening and audit log
+
+- Threats I handled: brute force (rate limits), flooding (global limit), injection (validation and parameterized queries), XSS (JSON-only answers, nosniff, frontend must escape), CORS, IDOR, huge bodies, vulnerable libraries, leaked secrets, and no accountability.
+- Rate limiting counts requests per visitor in a time window in Redis (INCR plus EXPIRE in one Lua script). Too many gives 429 with a Retry-After header. Login is limited per email (5 per 15 min) and per IP. Limits live in Redis so all servers share them. If Redis is down it fails open.
+- Helmet sets safe browser headers. CORS lets only my frontend origin call the API with cookies. CORS protects browser users, not the API itself.
+- IDOR means changing an id in the URL to reach someone else's data. Every object access checks ownership, and returns 404 instead of 403 so ids can't be probed.
+- Cancel is a soft delete: the row stays, status becomes CANCELLED, and the exclusion constraint ignores it so the slot is free again.
+- The audit log records who did what, when, from which IP. A trigger makes it append-only. Booking audit rows are written in the same transaction as the booking, so there is no booking without a record. Passwords are never logged.
+- Security is layers: the app can have a bug, so the database also enforces rules.
+- npm audit fix (never --force), Dependabot for weekly updates, and I checked .env was never committed.

@@ -18,4 +18,5 @@ export const env = {
   accessTokenMinutes: Number(process.env.ACCESS_TOKEN_MINUTES || 15),
   refreshTokenDays: Number(process.env.REFRESH_TOKEN_DAYS || 7),
   holdSeconds: Number(process.env.HOLD_SECONDS || 300),
+    frontendOrigin: process.env.FRONTEND_ORIGIN || "http://localhost:5173",
 };

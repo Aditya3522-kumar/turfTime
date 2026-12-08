@@ -15,6 +15,11 @@ export function errorHandler(err, req, res, next) {
     return res.status(400).json({ error: "Invalid JSON body" });
   }
 
+  // Body bigger than our limit
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({ error: "Request body too large" });
+  }
+
   // PostgreSQL errors, recognised by their error code
   if (err.code === "23P01") {
     return res.status(409).json({ error: "This time slot is already booked" });

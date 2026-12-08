@@ -24,7 +24,11 @@ router.post("/", requireAuth, validate(createBookingSchema), async (req, res) =>
 });
 
 router.post("/:id/confirm", requireAuth, idempotency,async (req, res) => {
-  const booking = await confirmHold({ holdId: req.params.id, userId: req.user.id });
+    const booking = await confirmHold({
+    holdId: req.params.id,
+    userId: req.user.id,
+    ip: req.ip,
+  });
   res.status(201).json(booking);
 });
 
