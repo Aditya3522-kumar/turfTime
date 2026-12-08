@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { validate } from "../middleware/validate.js";
 import { requireAuth } from "../middleware/auth.js";
+import { idempotency } from "../middleware/idempotency.js";
 import { createBookingSchema } from "../schemas/index.js";
 import {
   createHold,
@@ -22,7 +23,7 @@ router.post("/", requireAuth, validate(createBookingSchema), async (req, res) =>
   res.status(201).json(hold);
 });
 
-router.post("/:id/confirm", requireAuth, async (req, res) => {
+router.post("/:id/confirm", requireAuth, idempotency,async (req, res) => {
   const booking = await confirmHold({ holdId: req.params.id, userId: req.user.id });
   res.status(201).json(booking);
 });

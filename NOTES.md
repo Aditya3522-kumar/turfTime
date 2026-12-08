@@ -60,3 +60,15 @@ What is the .env file for, and why is it in .gitignore?
 - Creating a hold = take a short lock per turf, check booked slots in Postgres and active holds in Redis, then save. Without the lock, 30 parallel requests created several holds (I saw it fail).
 - Postgres is still the source of truth for real bookings (row lock + exclusion constraint from Phase 3). Confirming a hold calls the same createBooking.
 - Status codes: 409 slot taken or held, 410 hold expired, 403 hold belongs to someone else, 503 server busy.
+
+
+## Phase 5: Idempotency
+
+- A retry is the same request arriving twice: a double click, a lost response, an automatic retry. Idempotent means doing it twice has the same effect and the same answer as doing it once.
+- Before this phase a retry got 409 "already booked" even though the first request worked, so the user thought it failed. For payments a retry could charge twice.
+- The client sends an Idempotency-Key header (a random id, one per user action). The server saves the answer under that key and replays it on a retry without running the code again.
+- Keys are stored in Redis as idem:userId:method:url:key, so one user can never receive another user's answer. The body is hashed (fingerprint): the same key with a different body gives 422.
+- SET NX claims the key atomically, so two identical requests at the same instant run the code once and the other gets 409 "still being processed". The processing marker expires after 60 seconds so a crash can't block a key. Finished answers are kept 24 hours.
+- Only 2xx answers are saved. A failed request deletes the key so the client can fix it and retry.
+- The header is optional for now. In Phase 7 payments will require it.
+- Idempotency (same answer on retry) and the database constraint (no double booking) solve different problems, and I need both.

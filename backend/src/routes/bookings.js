@@ -5,6 +5,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { createBookingSchema } from "../schemas/index.js";
 import { createBooking } from "../services/bookingService.js";
 import { assertNoHeldByOthers } from "../services/holdService.js";
+import { idempotency } from "../middleware/idempotency.js";
 
 const router = Router();
 
@@ -39,7 +40,7 @@ router.get("/", requireAuth, async (req, res) => {
   res.json(result.rows);
 });
 
-router.post("/", requireAuth, validate(createBookingSchema), async (req, res) => {
+router.post("/", requireAuth, idempotency,validate(createBookingSchema), async (req, res) => {
   const { turf_id, start_time, end_time } = req.body;
 
   await assertNoHeldByOthers({
